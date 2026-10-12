@@ -20,6 +20,7 @@ import ProfilePage from "./pages/profile/ProfilePage";
 import ProfileEditPage from "./pages/profile/ProfileEditPage";
 import ProfileSettingPage from "./pages/profile/ProfileSettingPage";
 import { VibeCalandarPage } from "./pages/archive-board/VibeCalendarPage";
+import RevealImagePage from "./pages/archive-board/RevealImagePage";
 
 // 인증 없이 접근 가능한 라우트
 const publicRoutes: RouteObject[] = [
@@ -51,6 +52,7 @@ const protectedRoutes: RouteObject[] = [
           { index: true, element: <ArchivePage /> },
           { path: "/archive-board/vibetone", element: <VibetonePage /> },
           { path: "/archive-board/vibecalendar", element: <VibeCalandarPage /> },
+          { path: "/archive-board/reveal", element: <RevealImagePage /> },
           // {path: "/archive-board/blur", element: </> },
           { path: "/archive-board/:boardid", element: <ArchiveDetailPage /> },
         ],
