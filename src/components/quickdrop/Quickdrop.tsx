@@ -1,5 +1,11 @@
-const Quickdrop = () => {
-  return <div></div>;
-};
+import React from 'react'
 
-export default Quickdrop;
+const Quickdrop = () => {
+  return (
+    <div>
+      
+    </div>
+  )
+}
+
+export default Quickdrop

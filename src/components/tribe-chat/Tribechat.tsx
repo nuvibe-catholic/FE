@@ -1,5 +1,11 @@
-const Tribechat = () => {
-  return <div></div>;
-};
+import React from 'react'
 
-export default Tribechat;
+const Tribechat = () => {
+  return (
+    <div>
+      
+    </div>
+  )
+}
+
+export default Tribechat
