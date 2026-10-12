@@ -1,160 +1,223 @@
-import { useState } from 'react';
-import { BackButton } from '../../components/onboarding/BackButton';
-// Swiper 관련 임포트 추가
-import { Swiper, SwiperSlide } from 'swiper/react';
-import { Pagination } from 'swiper/modules'; 
-import type { Swiper as SwiperType } from 'swiper';
-import 'swiper/css';
-import 'swiper/css/pagination';
-import { CalendarModal } from '../../components/archive-board/CalendarModal';
-
-interface TagRanking {
-  rank: number;
-  tag: string;
-  drops: number;
-  status?: string;
-}
+import { useState, useMemo } from "react";
+import { BackButton } from "../../components/onboarding/BackButton";
+import RecapFirstSlide from "../../components/archive-board/vibetone/RecapFirstSlide";
+import RecapSecondSlide from "../../components/archive-board/vibetone/RecapSecondSlide";
+import RecapThirdSlide from "../../components/archive-board/vibetone/RecapThirdSlide";
+import EmptyState from "../../components/archive-board/vibetone/EmptyState";
+import { Swiper, SwiperSlide } from "swiper/react";
+import { Pagination } from "swiper/modules";
+import "swiper/css";
+import "swiper/css/pagination";
+import { useNavigate } from "react-router";
+import ClockIcon from "@/assets/icons/icon_clock.svg?react";
+import RefreshIcon from "@/assets/icons/icon_refreshbutton.svg?react";
+import SaveIcon from "@/assets/icons/icon_imagesave.svg?react";
+import DropIcon from "@/assets/logos/Subtract.svg?react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  getTagUsageRanking,
+  getMostUsedBoard,
+  getUserUsagePattern,
+} from "@/apis/archive-board/vibetone";
 
 const VibeTonePage = () => {
-  // 탭 상태와 스와이퍼 인스턴스 상태 관리
-  const [activeTab, setActiveTab] = useState<'weekly' | 'all'>('weekly');
-  const [swiperInstance, setSwiperInstance] = useState<SwiperType | null>(null);
+  const navigate = useNavigate();
 
-  const weeklyRankings: TagRanking[] = [
-    { rank: 1, tag: '#Minimal', drops: 5, status: '3 weeks in a row !' },
-    { rank: 2, tag: '#Minimal', drops: 4, status: 'New this week !' },
-    { rank: 3, tag: '#Minimal', drops: 3, status: 'Back again !' },
-    { rank: 4, tag: '#Minimal', drops: 1, status: 'Back again !' },
-  ];
+  // 상태 관리: 탭, 활성 슬라이드 인덱스
+  const [activeTab, setActiveTab] = useState<"weekly" | "all">("weekly");
+  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
 
-  // 탭 클릭 핸들러 (탭 변경 + 스와이퍼 이동)
-  const handleTabClick = (tab: 'weekly' | 'all', index: number) => {
-    setActiveTab(tab);
-    swiperInstance?.slideTo(index);
-  };
+  // API period 파라미터 변환
+  const period = activeTab === "weekly" ? "WEEK" : "TOTAL";
 
-  // 캘린더 모달 상태 
-  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  // 3개의 슬라이드 데이터를 병렬로 fetch
+  const {
+    data: tagRankingData,
+    isLoading: tagLoading,
+    isError: tagError,
+  } = useQuery({
+    queryKey: ["tagRanking", period],
+    queryFn: () => getTagUsageRanking(period),
+  });
+
+  const {
+    data: mostUsedBoardData,
+    isLoading: boardLoading,
+    isError: boardError,
+  } = useQuery({
+    queryKey: ["mostUsedBoard", period],
+    queryFn: () => getMostUsedBoard(period),
+  });
+
+  const {
+    data: usagePatternData,
+    isLoading: patternLoading,
+    isError: patternError,
+  } = useQuery({
+    queryKey: ["usagePattern", period],
+    queryFn: () => getUserUsagePattern(period),
+  });
+
+  // 전체 로딩 상태
+  const isLoading = tagLoading || boardLoading || patternLoading;
+
+  // 빈 데이터 체크 (에러 또는 데이터 없음)
+  const isEmpty = useMemo(() => {
+    const hasTagData =
+      !tagError &&
+      tagRankingData?.data?.ranks &&
+      tagRankingData.data.ranks.length > 0;
+    const hasBoardData =
+      !boardError &&
+      mostUsedBoardData?.data?.boardImages &&
+      mostUsedBoardData.data.boardImages.length > 0;
+    const hasPatternData =
+      !patternError &&
+      usagePatternData?.data?.totalBoardCount &&
+      usagePatternData.data.totalBoardCount > 0;
+
+    return !hasTagData && !hasBoardData && !hasPatternData;
+  }, [
+    tagError,
+    tagRankingData,
+    boardError,
+    mostUsedBoardData,
+    patternError,
+    usagePatternData,
+  ]);
 
   return (
-    <div className="w-full h-[100dvh] bg-black text-white flex flex-col overflow-hidden">
+    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-black text-white">
       {/* Header */}
-      <div className="px-4 pt-6 pb-4 flex items-center justify-between shrink-0">
-        <BackButton className="w-6 h-6" />
-        <h1 className="H2 text-gray-200">Viber's Vibe Tone</h1>
-        <button className="w-6 h-6 flex items-center justify-center" onClick={() => setIsCalendarOpen(true)}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2">
-            <circle cx="12" cy="12" r="10"/>
-            <polyline points="12 6 12 12 16 14"/>
-          </svg>
+      <div className="flex shrink-0 items-center justify-between px-4 pt-6 pb-4">
+        <BackButton className="h-6 w-6" />
+        <h1 className="H2 text-gray-200">바이브 톤</h1>
+        <button
+          className="flex h-6 w-6 items-center justify-center"
+          onClick={() => navigate("/archive-board/vibecalendar")}
+        >
+          <ClockIcon />
         </button>
       </div>
 
-      {/* Tab Navigation */}
-      <div className="px-4 flex gap-6 mb-2 shrink-0">
+      {/* Tab Navigation (필터 역할로 변경) */}
+      <div className="flex h-[27px] shrink-0 items-end gap-4 px-4">
         <button
-          onClick={() => handleTabClick('weekly', 0)}
-          className={`pb-2 ST1 relative transition-colors ${
-            activeTab === 'weekly' ? 'text-gray-200' : 'text-gray-500'
-          }`}
+          onClick={() => setActiveTab("weekly")}
+          className={`relative flex w-16 justify-center transition-all duration-200 ${activeTab === "weekly" ? "ST2 text-gray-200" : "B2 text-gray-600"
+            }`}
         >
-          Weekly
-          {activeTab === 'weekly' && (
-            <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-gray-200" />
+          주간
+          {activeTab === "weekly" && (
+            <div className="absolute -bottom-1 left-1/2 h-[2px] w-16 -translate-x-1/2 bg-gray-200" />
           )}
         </button>
         <button
-          onClick={() => handleTabClick('all', 1)}
-          className={`pb-2 ST1 relative transition-colors ${
-            activeTab === 'all' ? 'text-gray-200' : 'text-gray-500'
-          }`}
+          onClick={() => setActiveTab("all")}
+          className={`relative flex w-16 justify-center transition-all duration-200 ${activeTab === "all" ? "ST2 text-gray-200" : "B2 text-gray-600"
+            }`}
         >
-          All
-          {activeTab === 'all' && (
-            <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-gray-200" />
+          전체
+          {activeTab === "all" && (
+            <div className="absolute -bottom-1 left-1/2 h-[2px] w-16 -translate-x-1/2 bg-gray-200" />
           )}
         </button>
-        <div className="flex-1" />
-        <span className="B2 text-gray-500 self-end pb-2">since : 2025.03</span>
       </div>
 
-      {/* Swiper Area */}
-      {/* flex-1을 주어 남은 영역을 모두 차지하게 함 */}
-      <div className="flex-1 min-h-0 relative"> 
-        <Swiper
-          modules={[Pagination]}
-          onSwiper={setSwiperInstance} // 스와이퍼 제어권 획득
-          onSlideChange={(swiper) => {
-            // 스와이프 시 탭 상태 동기화
-            setActiveTab(swiper.activeIndex === 0 ? 'weekly' : 'all');
-          }}
-          pagination={{
-            el: '.onboarding-pagination',
-            clickable: true,
-            type: 'bullets',
-          }}
-          className="w-full h-full"
-        >
-          {/* Slide 1: Weekly */}
-          <SwiperSlide className="overflow-y-auto">
-            <div className="px-4 pt-4 pb-24"> {/* 스크롤 패딩 확보 */}
-              
-              {/* My Top Tag Card */}
-              <div className="bg-gray-900 rounded-[10px] p-6 mb-6">
-                <h2 className="H3 text-gray-200 mb-2">My Top Tage</h2>
-                <p className="B2 text-gray-400 mb-6">This Week 34 drops</p>
-
-                {/* Rankings */}
-                <div className="space-y-4">
-                  {weeklyRankings.map((item) => (
-                    <div key={item.rank} className="flex items-center gap-4">
-                      <span className="H2 text-gray-200 w-8">{item.rank}.</span>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="B2 text-gray-400">{item.drops} Drops</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="ST1 text-gray-200 bg-gray-800 px-3 py-1 rounded-[5px]">
-                            {item.tag}
-                          </span>
-                          {item.status && (
-                            <span className="B2 text-gray-500 italic">{item.status}</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+      {/* Main Content Area */}
+      <div className="relative flex min-h-0 flex-1 flex-col pt-5">
+        {isLoading ? (
+          <div className="flex flex-1 items-center justify-center">
+            <p className="B1 text-gray-400">로딩 중...</p>
+          </div>
+        ) : (
+          <>
+            {/* Check if there's no data to display */}
+            {isEmpty ? (
+              <div className="flex flex-1 items-center justify-center px-4">
+                <EmptyState />
               </div>
+            ) : (
+              <Swiper
+                modules={[Pagination]}
+                onSlideChange={(swiper) =>
+                  setActiveSlideIndex(swiper.activeIndex)
+                }
+                pagination={{
+                  el: ".bottom-card-pagination",
+                  clickable: true,
+                  type: "bullets",
+                }}
+                className="w-full flex-1"
+              >
+                {/* Slide 1: 물리 엔진 기반 태그 애니메이션 (RecapFirstSlide) */}
+                <SwiperSlide className="flex items-center justify-center overflow-y-auto px-4">
+                  <RecapFirstSlide
+                    isActive={activeSlideIndex === 0}
+                    activeTab={activeTab}
+                    data={tagRankingData?.data}
+                  />
+                </SwiperSlide>
 
-              {/* Save Button  */}
-              
-            </div>
-          </SwiperSlide>
+                {/* Slide 2: 폴더 팝업 애니메이션 (RecapSecondSlide) */}
+                <SwiperSlide className="flex items-center justify-center overflow-y-auto px-4">
+                  <RecapSecondSlide
+                    isActive={activeSlideIndex === 1}
+                    activeTab={activeTab}
+                    data={mostUsedBoardData?.data}
+                  />
+                </SwiperSlide>
 
-          {/* Slide 2 */}
-          <SwiperSlide className="overflow-y-auto">
-            <div>
-              123123
-            </div>
-          </SwiperSlide>
-
-          {/* Pagination Container */}
-          <div className="onboarding-pagination !absolute !bottom-4 !left-0 !w-full flex justify-center gap-2 z-10" />
-        </Swiper>
-        <button className="w-full h-[56px] bg-transparent border border-gray-700 rounded-[10px] flex items-center justify-center gap-2 ST1 text-gray-200 hover:bg-gray-900 transition-colors">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-          <polyline points="7 10 12 15 17 10"/>
-          <line x1="12" y1="15" x2="12" y2="3"/>
-          </svg>
-          Save My Week
-        </button>
+                {/* Slide 3: 패턴 분석 (RecapThirdSlide) */}
+                <SwiperSlide className="flex items-center justify-center overflow-y-auto px-4">
+                  <RecapThirdSlide
+                    isActive={activeSlideIndex === 2}
+                    activeTab={activeTab}
+                    data={usagePatternData?.data}
+                  />
+                </SwiperSlide>
+              </Swiper>
+            )}
+          </>
+        )}
       </div>
-      <CalendarModal 
-        isOpen={isCalendarOpen} 
-        onClose={() => setIsCalendarOpen(false)} 
-      />
+      {/* Pagination dots */}
+      <div className="bottom-card-pagination flex justify-center gap-2 pt-3" />
+      {/* Footer / Action Buttons */}
+      <div className="mb-25 shrink-0 bg-black px-4 py-4">
+        {isEmpty ? (
+          /* Drop Your Vibe 버튼 */
+          // TODO : onClick에 Dropvibe 연동
+          <button className="mx-auto flex h-12 w-[171px] items-center justify-center gap-2 rounded-[84px] border border-gray-600 bg-black/90 px-4.5 py-3 shadow-[0_0_8px_rgba(255,255,255,0.1)] backdrop-blur-[5px] transition-all hover:border-gray-500 hover:shadow-[0_0_12px_rgba(255,255,255,0.15)]">
+            <DropIcon className="h-5.25 w-5.25" />
+            <span
+              className="H4 bg-linear-to-r from-[#f7f7f7] from-[35.588%] to-[rgba(247,247,247,0.5)] to-100% bg-clip-text leading-[150%] tracking-[-0.4px] whitespace-nowrap"
+              style={{ WebkitTextFillColor: "transparent" }}
+            >
+              Drop Your Vibe
+            </span>
+          </button>
+        ) : (
+          /* 재생성 & 카드 저장 버튼 */
+          <div className="flex items-center gap-3">
+            {/* Redo Button (왼쪽) */}
+            <button
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-gray-800"
+              aria-label="Redo"
+            >
+              <RefreshIcon />
+            </button>
+
+            {/* Save Card Button (오른쪽) */}
+            <button className="mx-auto flex h-11 flex-1 items-center justify-center gap-4 rounded-[10px] border border-gray-800 transition-colors hover:bg-gray-900">
+              <SaveIcon />
+              <span className="ST2 tracking-[-0.4px] text-gray-200">
+                이 카드 저장하기
+              </span>
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

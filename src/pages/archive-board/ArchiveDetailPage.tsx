@@ -1,15 +1,32 @@
-import { useEffect, useState } from 'react';
-import { BackButton } from '../../components/onboarding/BackButton';
-import { useParams } from 'react-router';
-import { Swiper, SwiperSlide } from 'swiper/react';
-import EtcButton from '@/assets/icons/icon_etcbutton.svg?react'
-import SelectedImageIcon from '@/assets/icons/icon_select_image.svg?react'
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { BackButton } from "../../components/onboarding/BackButton";
+import { useParams } from "react-router";
+import { Swiper, SwiperSlide } from "swiper/react";
+import EtcButton from "@/assets/icons/icon_etcbutton.svg?react";
+import SelectedImageIcon from "@/assets/icons/icon_select_image.svg?react";
 
-import { DeleteBottomSheet } from '../../components/archive-board/DeleteBottomSheet';
-import { DeleteConfirmModal } from '../../components/archive-board/DeleteCofirmModal';
-import { ArchiveOptionMenu } from '../../components/archive-board/ArchiveOptionMenu';
-import { useNavbarActions } from '../../hooks/useNavbarStore';
+// Components
+import { CountBottomSheet } from "@/components/archive-board/CountBottomSheet";
+import { DeleteConfirmModal } from "@/components/archive-board/DeleteCofirmModal";
+import { ArchiveOptionMenu } from "@/components/archive-board/ArchiveOptionMenu";
+import { BoardBottomSheet } from "@/components/archive-board/BoardBottomSheet";
+import { useNavbarActions } from "@/hooks/useNavbarStore";
+import {
+  BoardSelector,
+  type Board,
+} from "@/components/archive-board/BoardSelector";
+import { ImageDetailModal } from "@/components/archive-board/ImageDetailModal";
 
+// APIs
+import {
+  getArchiveBoardDetail,
+  deleteArchiveBoardImages,
+  updateArchiveBoardName,
+} from "@/apis/archive-board/archive";
+
+// Swiper styles
+import "swiper/css";
 
 interface ModelItem {
   id: string;
@@ -17,87 +34,190 @@ interface ModelItem {
   thumbnail?: string;
 }
 
-
-
 const ArchiveDetailPage = () => {
+  const { boardid } = useParams<{ boardid: string }>();
 
-  const {boardid} = useParams<string>();
+  // Title state to allow renaming
+  const [boardTitle, setBoardTitle] = useState<string>(boardid || "");
 
-  const [selectedFilter, setSelectedFilter] = useState<string | null>('최신순');
+  // Update title if params change (initial load)
+  useEffect(() => {
+    if (boardid) setBoardTitle(boardid);
+  }, [boardid]);
 
-  const filters = ['최신순', 'Warm', 'Blur', 'Moody', 'Minimal'];
+  const [selectedFilter, setSelectedFilter] = useState<string>("최신순");
+  const [filters, setFilters] = useState<string[]>(["최신순"]);
 
-  // 메뉴 및 선택 모드 상태 관리
+  // State Management
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSelectMode, setIsSelectMode] = useState(false);
+  const [isMoveMode, setIsMoveMode] = useState(false); // New: Move mode state
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  // Modals & Sheets State
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isEditNameModalOpen, setIsEditNameModalOpen] = useState(false);
+  const [isBoardSelectorOpen, setIsBoardSelectorOpen] = useState(false); // New: Board Selector State
+  // Detail Modal State
+  const [selectedItem, setSelectedItem] = useState<ModelItem | null>(null);
 
+  // Board detail state
+  const [allModelItems, setAllModelItems] = useState<ModelItem[]>([]);
 
-  const [allModelItems, setAllModelItems] = useState<ModelItem[]>([
-    { id: '1', tag: 'Blur' },
-    { id: '2', tag: 'Blur' },
-    { id: '3', tag: 'Warm' },
-    { id: '4', tag: 'Moody' },
-    { id: '5', tag: 'Minimal' },
-    { id: '6', tag: 'Blur' },
-    { id: '7', tag: 'Warm' },
-    { id: '8', tag: 'Minimal' },
-  ]);
+  useEffect(() => {
+    const fetchBoardDetail = async () => {
+      if (!boardid) return;
 
-  // 필터링된 아이템
+      const boardIdNum = parseInt(boardid, 10);
+      if (isNaN(boardIdNum)) {
+        console.error("Invalid board ID:", boardid);
+        return;
+      }
+      try {
+        const response = await getArchiveBoardDetail(boardIdNum);
+
+        if (response.data) {
+          console.log("📋 Board detail loaded:", response.data);
+          const detail = response.data;
+
+          const mappedItems: ModelItem[] = detail.images.map((img) => ({
+            id: String(img.boardImageId),
+            tag: img.imageTag,
+            thumbnail: img.imageUrl,
+          }));
+
+          // Extract unique tags for filters
+          const uniqueTags = Array.from(
+            new Set(detail.images.map((img) => img.imageTag)),
+          );
+          setFilters(["최신순", ...uniqueTags]);
+
+          setAllModelItems(mappedItems);
+          setBoardTitle(detail.name);
+        }
+      } catch (error) {
+        console.error("Failed to fetch board detail:", error);
+      }
+    };
+
+    fetchBoardDetail();
+  }, [boardid]);
+
+  // Filter Logic
   const modelItems = (() => {
-    // '최신순'이면 id 기준 내림차순 정렬 (숫자가 큰 게 최신)
-    if (selectedFilter === '최신순') {
+    if (selectedFilter === "최신순") {
       return [...allModelItems].sort((a, b) => parseInt(b.id) - parseInt(a.id));
     }
-    // 다른 태그 선택 시 해당 태그만 필터링
     return allModelItems.filter((item) => item.tag === selectedFilter);
   })();
 
-  // 선택 토글 함수
+  // Toggle Selection
   const toggleSelection = (id: string) => {
-    setSelectedIds((prev) => 
-      prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
   };
 
-  // 삭제 실행 함수
-  const handleDelete = () => {
-    setAllModelItems(prev => prev.filter(item => !selectedIds.includes(item.id)));
-    setIsSelectMode(false);
-    setSelectedIds([]);
-    setIsDeleteModalOpen(false);
+  // Delete Logic
+  const handleDelete = async () => {
+    if (!boardid) return;
+
+    try {
+      const boardImageIds = selectedIds.map((id) => parseInt(id));
+      await deleteArchiveBoardImages(parseInt(boardid), boardImageIds);
+
+      // Update local state after successful deletion
+      setAllModelItems((prev) =>
+        prev.filter((item) => !selectedIds.includes(item.id)),
+      );
+      setIsSelectMode(false);
+      setSelectedIds([]);
+    } catch (error) {
+      console.error("Failed to delete images:", error);
+      // TODO: Show error toast to user
+    } finally {
+      setIsDeleteModalOpen(false);
+    }
   };
 
-  // Navbar 상태 관리
-    const { setNavbarVisible } = useNavbarActions();
-    useEffect(() => {
-      setNavbarVisible(!isSelectMode);
-      return () => setNavbarVisible(true);
-    }, [isSelectMode, setNavbarVisible]);
+  // Move Logic
+  const handleMoveBoard = () => {
+    setIsMenuOpen(false);
+    setIsMoveMode(true);
+    setIsSelectMode(true);
+  };
+
+  const handleOpenBoardSelector = () => {
+    if (selectedIds.length > 0) {
+      setIsBoardSelectorOpen(true);
+    }
+  };
+
+  const handleBoardSelect = (targetBoard: Board) => {
+    console.log(
+      `Moving items ${selectedIds.join(", ")} to board ${targetBoard.name} (ID: ${targetBoard.id})`,
+    );
+    // TODO: Implement actual move logic API call here
+
+    // Reset states
+    setIsBoardSelectorOpen(false);
+    setIsSelectMode(false);
+    setIsMoveMode(false);
+    setSelectedIds([]);
+  };
+
+  // Rename Logic
+  const handleEditNameSave = async (newTitle: string) => {
+    if (!boardid) return;
+
+    try {
+      await updateArchiveBoardName(parseInt(boardid), newTitle);
+      setBoardTitle(newTitle);
+      console.log("Board name updated to:", newTitle);
+    } catch (error) {
+      console.error("Failed to update board name:", error);
+      // TODO: Show error toast to user
+    }
+  };
+
+  const { setNavbarVisible } = useNavbarActions();
+
+  useEffect(() => {
+    // 선택 모드이거나(OR) 수정 모달이 열려있거나(OR) 상세 모달이 열려있으면 네비바를 숨김.
+    const shouldHideNavbar =
+      isSelectMode || isEditNameModalOpen || !!selectedItem;
+    setNavbarVisible(!shouldHideNavbar);
+
+    // 컴포넌트 언마운트 시 네비바 다시 보이게 복구
+    return () => setNavbarVisible(true);
+  }, [isSelectMode, isEditNameModalOpen, selectedItem, setNavbarVisible]);
 
   return (
-    <div className="w-full h-[100dvh] bg-black text-white flex flex-col overflow-hidden">
+    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-black text-white">
       {/* Header */}
-      <div className="px-4 pt-6 pb-4 flex items-center justify-between">
-        <BackButton className="w-6 h-6" />
-        <h1 className="H2 text-gray-200">{boardid}</h1>
-        {/*  Etc Button: 메뉴 토글 */}
-        <button 
-          className="w-6 h-6 flex items-center justify-center"
-          onClick={() => setIsMenuOpen(!isMenuOpen)}
+      <div className="z-10 flex items-center justify-between px-4 pt-6 pb-4">
+        <BackButton className="h-6 w-6" />
+
+        {/* Title Display */}
+        <h1 className="H2 max-w-[200px] truncate text-gray-200">
+          {boardTitle}
+        </h1>
+
+        {/* Etc Button */}
+        <button
+          className="flex h-6 w-6 items-center justify-center"
+          onClick={() => {
+            if (isSelectMode) {
+              setIsSelectMode(false);
+              setIsMoveMode(false);
+              setSelectedIds([]);
+            } else {
+              setIsMenuOpen(!isMenuOpen);
+            }
+          }}
         >
-          {/* 선택 모드일 땐 '취소' 버튼 등을 보여줄 수도 있음 */}
           {isSelectMode ? (
-            <span 
-              className="text-[14px] text-gray-400" 
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsSelectMode(false);
-                setSelectedIds([]);
-              }}
-            >
+            <span className="text-[14px] whitespace-nowrap text-gray-400">
               취소
             </span>
           ) : (
@@ -105,13 +225,20 @@ const ArchiveDetailPage = () => {
           )}
         </button>
 
-        {/*  드롭다운 메뉴 (조건부 렌더링) */}
+        {/* Option Menu */}
         {isMenuOpen && !isSelectMode && (
-          <ArchiveOptionMenu 
+          <ArchiveOptionMenu
             onClose={() => setIsMenuOpen(false)}
-            onDeleteMode={() => setIsSelectMode(true)} // '이미지 삭제하기' 클릭 시
-            onMoveBoard={() => console.log('보드 이동')}
-            onEditName={() => console.log('이름 수정')}
+            onDeleteMode={() => {
+              setIsMenuOpen(false);
+              setIsSelectMode(true);
+              setIsMoveMode(false);
+            }}
+            onMoveBoard={handleMoveBoard}
+            onEditName={() => {
+              setIsMenuOpen(false); // Close menu
+              setIsEditNameModalOpen(true); // Open Edit Sheet
+            }}
           />
         )}
       </div>
@@ -120,7 +247,7 @@ const ArchiveDetailPage = () => {
       <div className="mb-6">
         <Swiper
           spaceBetween={8}
-          slidesPerView={'auto'}
+          slidesPerView={"auto"}
           slidesOffsetBefore={16}
           slidesOffsetAfter={16}
           freeMode={true}
@@ -128,56 +255,64 @@ const ArchiveDetailPage = () => {
           {filters.map((filter) => (
             <SwiperSlide key={filter} className="!w-auto">
               <button
-                onClick={() => setSelectedFilter(selectedFilter === filter ? null : filter)}
-                className={`px-3 py-1.5 rounded-[5px] ST2 whitespace-nowrap transition-colors ${
+                onClick={() =>
+                  setSelectedFilter(
+                    selectedFilter === filter ? "최신순" : filter,
+                  )
+                }
+                className={`ST2 rounded-[5px] px-3 py-1.5 whitespace-nowrap transition-colors ${
                   selectedFilter === filter
-                    ? 'bg-gray-200 text-black'
-                    : 'bg-gray-900 text-gray-200'
+                    ? "bg-gray-200 text-black"
+                    : "bg-gray-900 text-gray-200"
                 }`}
               >
-                {filter === '최신순' ? filter : `#${filter}`}
+                {filter === "최신순" ? filter : `#${filter}`}
               </button>
             </SwiperSlide>
           ))}
         </Swiper>
       </div>
+
       {/* Model Grid */}
-      <div className="flex-1 overflow-y-auto px-4 pb-6">
-        <div className="grid grid-cols-2 gap-4">
+      <div className="flex-1 overflow-y-auto px-4 pb-24">
+        <div className="grid grid-cols-2 gap-2.5">
           {modelItems.map((item) => {
             const isSelected = selectedIds.includes(item.id);
             return (
               <div
                 key={item.id}
                 onClick={() => {
-                  if (isSelectMode) toggleSelection(item.id);
-                  else {
-                    // 상세 보기 이동 로직
+                  if (isSelectMode) {
+                    toggleSelection(item.id);
+                  } else {
+                    setSelectedItem(item);
                   }
                 }}
-                className={`
-                  relative w-full h-[236px] bg-gray-200 rounded-[5px] overflow-hidden cursor-pointer transition-all
-                  ${isSelectMode ? 'active:scale-95' : ''}
-                `}
+                className={`relative h-[236px] w-full cursor-pointer overflow-hidden rounded-[5px] bg-gray-200 transition-all ${isSelectMode ? "active:scale-95" : ""} `}
               >
-                {/* 이미지 (Placeholder) */}
-                <div className="w-full h-full bg-gray-800" />
-
-                {/* Tag */}
-                <div className="absolute bottom-3 left-1/2 -translate-x-1/2">
-                  <span className="px-3 py-1.5 bg-black/70 backdrop-blur-sm rounded-[5px] ST2 whitespace-nowrap">
-                    #{item.tag}
-                  </span>
+                <div className="flex h-full w-full items-center justify-center bg-gray-800 text-gray-600">
+                  {item.thumbnail ? (
+                    <img
+                      src={item.thumbnail}
+                      alt={item.tag}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span>No Image</span>
+                  )}
                 </div>
 
-                {/* ✨ 선택 모드 오버레이 (체크 아이콘) */}
                 {isSelectMode && (
-                  <div className={`absolute inset-0 flex items-center justify-center transition-colors ${isSelected ? 'bg-black/40' : 'bg-transparent'}`}>
+                  <div
+                    className={`absolute inset-0 z-20 flex items-center justify-center transition-colors ${
+                      isSelected ? "bg-black/40" : "bg-black/10"
+                    }`}
+                  >
                     {isSelected ? (
-                      <SelectedImageIcon className="w-[42px] h-[42px]" />
+                      <SelectedImageIcon className="h-[42px] w-[42px]" />
                     ) : (
-                      // 선택 안 된 상태일 때 빈 원 등을 보여주고 싶다면 여기에 추가
-                      <div className="w-[24px] h-[24px] rounded-full border border-white/30" />
+                      <div className="h-[24px] w-[24px] rounded-full border-[1.5px] border-white/60 bg-transparent" />
                     )}
                   </div>
                 )}
@@ -187,18 +322,25 @@ const ArchiveDetailPage = () => {
         </div>
       </div>
 
-      {/*  하단 삭제 바텀 시트 */}
-      {isSelectMode && (
-        <DeleteBottomSheet
-          count={selectedIds.length}
-          maintext="개의 이미지 선택됨"
-          onDelete={() => {
-            if (selectedIds.length > 0) setIsDeleteModalOpen(true);
-          }}
-        />
-      )}
+      {/* Bottom Sheet for Deletion or Move */}
+      <AnimatePresence>
+        {isSelectMode && (
+          <CountBottomSheet
+            count={selectedIds.length}
+            maintext="개의 이미지 선택됨"
+            onDelete={
+              !isMoveMode
+                ? () => {
+                    if (selectedIds.length > 0) setIsDeleteModalOpen(true);
+                  }
+                : undefined
+            }
+            onMove={isMoveMode ? handleOpenBoardSelector : undefined}
+          />
+        )}
+      </AnimatePresence>
 
-      {/* 삭제 확인 모달 */}
+      {/* Delete Confirmation Modal */}
       <DeleteConfirmModal
         isOpen={isDeleteModalOpen}
         count={selectedIds.length}
@@ -207,6 +349,56 @@ const ArchiveDetailPage = () => {
         onClose={() => setIsDeleteModalOpen(false)}
         onConfirm={handleDelete}
       />
+
+      <BoardBottomSheet
+        isOpen={isEditNameModalOpen}
+        initialTitle={boardTitle} // Pass current title
+        toptext="아카이브 보드명 수정"
+        buttontext="저장하기"
+        placeholderText="수정할 보드명을 입력해주세요."
+        onClose={() => setIsEditNameModalOpen(false)}
+        onClick={handleEditNameSave} // Handle save
+      />
+
+      {/* Image Detail Modal */}
+      <AnimatePresence>
+        {selectedItem && (
+          <ImageDetailModal
+            item={selectedItem}
+            onClose={() => setSelectedItem(null)}
+            boardTitle={boardTitle}
+            onTagUpdate={(newTag) => {
+              if (selectedItem) {
+                const updatedItem = { ...selectedItem, tag: newTag };
+                setSelectedItem(updatedItem); // Update modal view
+                setAllModelItems((prev) =>
+                  prev.map((item) =>
+                    item.id === selectedItem.id ? updatedItem : item,
+                  ),
+                ); // Update list view
+              }
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Board Selector Bottom Sheet */}
+      <AnimatePresence>
+        {isBoardSelectorOpen && (
+          <motion.div
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            transition={{ type: "spring", damping: 25, stiffness: 300 }}
+            className="absolute inset-0 z-[60] bg-black"
+          >
+            <BoardSelector
+              onSelect={handleBoardSelect}
+              onClose={() => setIsBoardSelectorOpen(false)}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
