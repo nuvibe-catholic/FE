@@ -9,21 +9,6 @@ interface CropToolbarProps {
 }
 
 export const CropToolbar = ({ onReset }: CropToolbarProps) => {
-  const cropTools = [
-    {
-      id: "original",
-      icon: IconOriginal,
-      activeIcon: IconOriginalActive,
-      label: "원본",
-    },
-    {
-      id: "fixedratio",
-      icon: IconFixedratio,
-      activeIcon: IconFixedratioActive,
-      label: "3:4",
-    },
-  ];
-
   const [activeCropTool, setActiveCropTool] = useState("original");
 
   return (

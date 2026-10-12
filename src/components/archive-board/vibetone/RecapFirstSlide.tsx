@@ -151,7 +151,7 @@ const RecapFirstSlide = ({ isActive, activeTab }: { isActive: boolean; activeTab
     start: '2026.01.05',
     end: '~01.11'
   });
-  const [dropCount, setDropCount] = useState<number>(1);
+  const [, setDropCount] = useState<number>(1);
 
   // 날짜 포맷팅 함수 (7일 범위: 줄바꿈 포함)
   const formatWeekDate = (endDate: Date): { start: string; end: string } => {

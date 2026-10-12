@@ -50,27 +50,6 @@ export const ImageEditor = ({
   onNext,
 }: ImageEditorProps) => {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [editState, setEditState] = useState({
-    adjustment: {
-      brightness: 0,
-      contrast: 0,
-      structure: 0,
-      temperature: 0,
-      saturation: 0,
-      exposure: 0,
-    },
-    crop: {
-      x: 0,
-      y: 0,
-      zoom: 1,
-      croppedAreaPixels: null,
-    },
-    rotation: {
-      angle: 0,
-      flipHorizontal: false,
-      flipVertical: false,
-    },
-  });
   const [activeTool, setActiveTool] = useState("adjustment");
   const [activeAdjustmentTool, setActiveAdjustmentTool] =
     useState("brightness");
