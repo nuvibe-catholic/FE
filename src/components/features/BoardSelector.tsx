@@ -1,17 +1,13 @@
 import IconXbuttonGray3 from "@/assets/icons/icon_xbutton_gray3.svg?react";
-import IconFolder from "@/assets/icons/icon_folder.svg?react";
 import IconChevronRightWhite from "@/assets/icons/icon_chevron_right_white.svg?react";
 import IconQuickdropAdd from "@/assets/icons/icon_quickdrop_add.png";
 import IconSelectImage from "@/assets/icons/icon_select_image.svg?react";
 import IconSearch from "@/assets/icons/icon_search.svg?react";
 import IconChevronLeft from "@/assets/icons/icon_chevron_left.svg?react";
-import { useNavigate } from "react-router-dom";
 import Union from "@/assets/icons/Union.svg?react";
 import { useState } from "react";
 
 import Img1 from "@/assets/images/img_temp1.png";
-import Img2 from "@/assets/images/img_temp2.png";
-import Img9 from "@/assets/images/img_temp9.png";
 import { AddBoardModal } from "../quickdrop/AddBoardModal";
 
 interface BoardSelectorProps {
@@ -32,7 +28,6 @@ interface Board {
 }
 
 export const BoardSelector = ({
-  image,
   imageUrl,
   tag,
   onNext,

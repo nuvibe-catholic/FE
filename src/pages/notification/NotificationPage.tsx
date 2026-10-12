@@ -1,4 +1,3 @@
-import React from "react";
 import { useNavigate } from "react-router-dom";
 import Icon_backbutton from "@/assets/icons/icon_backbutton.svg?react";
 import Icon_rightarrow from "@/assets/icons/icon_rightarrow.svg?react";

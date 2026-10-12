@@ -37,7 +37,7 @@ export const CropperView = ({
   onCropChange,
 }: CropperViewProps) => {
   const onCropComplete = useCallback(
-    (croppedArea: Area, croppedAreaPixels: Area) => {
+    (_croppedArea: Area, croppedAreaPixels: Area) => {
       onCropChange({
         ...crop,
         croppedAreaPixels,

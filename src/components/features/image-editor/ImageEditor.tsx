@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import IconXbuttonGray3 from "@/assets/icons/icon_xbutton_gray3.svg?react";
 import IconAdjustment from "@/assets/icons/icon_quickdrop_adjustment.svg?react";
 import IconAdjustmentActive from "@/assets/icons/icon_quickdrop_adjustment_active.svg?react";
@@ -89,7 +89,6 @@ export const ImageEditor = ({
 
   const [isWideImage, setIsWideImage] = useState(false);
 
-  const imageRef = useRef<HTMLImageElement>(null);
   const navigate = useNavigate();
 
   const tools = [
