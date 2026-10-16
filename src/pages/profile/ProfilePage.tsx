@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { LogoutModal } from '@/components/profile/LogoutModal';
 import useLogout from '@/hooks/mutation/auth/useLogout';
 import useDeleteUser from '@/hooks/mutation/auth/useDeleteUser';
+import { useUserProfileImage } from '@/hooks/queries/useUserProfileImage';
+import { useUpdateProfileImage } from '@/hooks/mutation/user/useUpdateProfileImage';
 
 import { DeleteAccountModal } from '@/components/profile/DeleteAccountModal';
 
@@ -19,6 +21,17 @@ const ProfilePage = () => {
   const navigate = useNavigate();
   const { mutate: logout } = useLogout();
   const { mutate: deleteUser } = useDeleteUser();
+
+  // 프로필 이미지 조회
+  const { data: profileData } = useUserProfileImage();
+  const { mutate: updateImage } = useUpdateProfileImage();
+
+  // API로부터 프로필 이미지 동기화
+  useEffect(() => {
+    if (profileData?.data?.profileImage) {
+      setProfileImage(profileData.data.profileImage);
+    }
+  }, [profileData, setProfileImage]);
 
   useEffect(() => {
     if (location.state?.toastMessage) {
@@ -34,6 +47,20 @@ const ProfilePage = () => {
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      // API로 이미지 업로드
+      updateImage(file, {
+        onSuccess: () => {
+          setToastMessage("프로필 이미지가 변경되었습니다.");
+          setTimeout(() => setToastMessage(null), 3000);
+        },
+        onError: (error) => {
+          console.error("프로필 이미지 업로드 실패:", error);
+          setToastMessage("이미지 업로드에 실패했습니다.");
+          setTimeout(() => setToastMessage(null), 3000);
+        },
+      });
+
+      // 미리보기용 로컬 업데이트
       const reader = new FileReader();
       reader.onloadend = () => {
         setProfileImage(reader.result as string);
@@ -62,7 +89,7 @@ const ProfilePage = () => {
     {
       title: "계정관리",
       items: [
-        { label: "닉네임", onClick: () => navigate('/profile/edit/nickname'), hasArrow: true },
+        { label: "닉네임 변경", onClick: () => navigate('/profile/edit/nickname'), hasArrow: true },
         { label: "이메일 변경", onClick: () => navigate('/profile/edit/email'), hasArrow: true },
         { label: "비밀번호 변경", onClick: () => navigate('/profile/edit/password'), hasArrow: true },
         { label: "로그아웃", onClick: () => setIsLogoutModalOpen(true), hasArrow: false },
