@@ -43,7 +43,7 @@ export const CropperView = ({
         croppedAreaPixels,
       });
     },
-    [onCropChange]
+    [onCropChange],
   );
 
   const getFilterStyle = (levels: {
@@ -70,7 +70,7 @@ export const CropperView = ({
 
   return (
     <div
-      className={`relative w-full h-full ${
+      className={`relative h-full w-full ${
         readOnly ? "pointer-events-none" : ""
       }`}
     >
