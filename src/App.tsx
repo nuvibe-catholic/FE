@@ -4,7 +4,6 @@ import {
   RouterProvider,
   type RouteObject,
 } from "react-router-dom";
-import { SplashLayout } from "./layouts/SplashLayout";
 import { OnboardingPage } from "./pages/onboarding/OnboardingPage";
 import LoginPage from "./pages/onboarding/LoginPage";
 import SignUpPage from "./pages/onboarding/SignUpPage";
@@ -21,6 +20,8 @@ import ProfileEditPage from "./pages/profile/ProfileEditPage";
 import ProfileSettingPage from "./pages/profile/ProfileSettingPage";
 import { VibeCalandarPage } from "./pages/archive-board/VibeCalendarPage";
 import RevealImagePage from "./pages/archive-board/RevealImagePage";
+import { AuthProvider } from "./context/AuthContext";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 // 인증 없이 접근 가능한 라우트
 const publicRoutes: RouteObject[] = [
@@ -95,19 +96,17 @@ const protectedRoutes: RouteObject[] = [
   },
 ];
 
-const router = createBrowserRouter([
-  {
-    // 최상위에서 스플래시 레이아웃으로 감싸줍니다.
-    element: <SplashLayout />,
-    children: [...publicRoutes, ...protectedRoutes],
-  },
-]);
+const router = createBrowserRouter([...publicRoutes, ...protectedRoutes]);
+
+const queryClient = new QueryClient();
 
 function App() {
   return (
-    //  <AuthProvider>
-    <RouterProvider router={router} />
-    // </AuthProvider>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
+    </QueryClientProvider>
   );
 }
 
