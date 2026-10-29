@@ -1,18 +1,21 @@
 import ChevronRightIcon2 from '@/assets/icons/icon_chevron_right2.svg?react';
-import ChangeProfileIcon from '@/assets/icons/icon_change_profile_picture.svg?react';
+import CameraFrame from '@/assets/icons/icon-camera-frame.svg';
+import CameraInside from '@/assets/icons/icon-camera-inside.svg';
 import { useUserStore } from '@/hooks/useUserStore';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { LogoutModal } from '@/components/profile/LogoutModal';
 import useLogout from '@/hooks/mutation/auth/useLogout';
-import useDeleteUser from '@/hooks/mutation/auth/useDeleteUser';
-import { useUserProfileImage } from '@/hooks/queries/useUserProfileImage';
+import { deleteUser } from '@/apis/auth';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/context/AuthContext';
+import { useUserProfileImage, useUserNickname } from '@/hooks/queries/useUser';
 import { useUpdateProfileImage } from '@/hooks/mutation/user/useUpdateProfileImage';
 
 import { DeleteAccountModal } from '@/components/profile/DeleteAccountModal';
 
 const ProfilePage = () => {
-  const { nickname, profileImage, setProfileImage, reset } = useUserStore();
+  const { nickname, profileImage, setProfileImage, setNickname, reset } = useUserStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -20,10 +23,14 @@ const ProfilePage = () => {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const navigate = useNavigate();
   const { mutate: logout } = useLogout();
-  const { mutate: deleteUser } = useDeleteUser();
+  const queryClient = useQueryClient();
+  const { clearSession } = useAuth();
 
   // 프로필 이미지 조회
   const { data: profileData } = useUserProfileImage();
+  // 닉네임 조회
+  const { data: nicknameData } = useUserNickname();
+
   const { mutate: updateImage } = useUpdateProfileImage();
 
   // API로부터 프로필 이미지 동기화
@@ -32,6 +39,13 @@ const ProfilePage = () => {
       setProfileImage(profileData.data.profileImage);
     }
   }, [profileData, setProfileImage]);
+
+  // API로부터 닉네임 동기화
+  useEffect(() => {
+    if (nicknameData?.data?.nickname) {
+      setNickname(nicknameData.data.nickname);
+    }
+  }, [nicknameData, setNickname]);
 
   useEffect(() => {
     if (location.state?.toastMessage) {
@@ -79,10 +93,26 @@ const ProfilePage = () => {
     logout();
   };
 
-  const handleDeleteAccount = () => {
+  const handleDeleteAccount = async () => {
     setIsDeleteModalOpen(false);
-    reset(); // 저장된 데이터 초기화
-    deleteUser();
+    try {
+      await deleteUser();
+      // 성공 시 세션 정리 및 로그인 페이지로 이동
+      reset();
+      clearSession();
+      queryClient.clear();
+
+      navigate("/login", {
+        replace: true,
+        state: {
+          toastMessage: "계정이 삭제되었습니다."
+        }
+      });
+    } catch (error) {
+      console.error("Account deletion failed:", error);
+      setToastMessage("계정 삭제에 실패했습니다.");
+      setTimeout(() => setToastMessage(null), 3000);
+    }
   };
 
   const menuGroups = [
@@ -108,7 +138,7 @@ const ProfilePage = () => {
   return (
     <div className="w-full h-full bg-black text-white flex flex-col overflow-y-auto">
       <div className="flex flex-col items-center mt-[100px] mb-8">
-        <div className="relative mb-[12px]">
+        <div className="relative mb-[12px] w-[89.79px] h-[89.79px]">
           <div className="w-[89.79px] h-[89.79px] rounded-full overflow-hidden">
             <img
               src={profileImage}
@@ -125,10 +155,15 @@ const ProfilePage = () => {
           />
           <button
             onClick={handleCameraClick}
-            className="absolute bottom-0 right-0 w-[21.22px] h-[21.22px] bg-[#9C9C9C] rounded-full flex items-center justify-center"
+            className="absolute left-[71.58px] top-[68.37px] h-[24px] w-[24px] p-0 bg-transparent block"
             aria-label="Change profile picture"
           >
-            <ChangeProfileIcon className="w-[14px] h-[14px] text-black" />
+            <img src={CameraFrame} alt="" className="absolute inset-0 w-full h-full" />
+            <img
+              src={CameraInside}
+              alt=""
+              className="absolute z-10 w-[16.6px] h-[16.8px] left-[3.53px] top-[3.84px]"
+            />
           </button>
         </div>
 
