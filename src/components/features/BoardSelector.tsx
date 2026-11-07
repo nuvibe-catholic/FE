@@ -105,8 +105,12 @@ export const BoardSelector = ({
               className={`ST2 ${selectedBoard
                   ? "cursor-pointer text-white"
                   : "cursor-not-allowed text-gray-700"
-                }`}
-              onClick={() => onNext(selectedBoard!)}
+              }`}
+              onClick={() => {
+                if (selectedBoard) {
+                  onNext(selectedBoard!);
+                }
+              }}
             >
               완료
             </p>
@@ -151,7 +155,7 @@ export const BoardSelector = ({
                   <div className="absolute top-2 left-1/2 h-[94px] w-[71px] -translate-x-1/2 rounded-[3px] border-[1px] border-dashed border-gray-700 bg-gray-800" />
 
                   {/* 폴더 오버레이 아이콘 */}
-                  <Icon_folder className="pointer-events-none absolute bottom-0 left-0 z-10 h-auto w-full scale-y-[150%]" />
+                  <Icon_folder className="pointer-events-none absolute bottom-0 left-0 z-10 h-auto w-full scale-y-[150%] rounded-[5px]" />
                   <IconPlus className="absolute top-[50px] left-1/2 z-20 h-[21px] w-[21px] -translate-x-1/2" />
                 </div>
               </div>
@@ -286,17 +290,6 @@ export const BoardSelector = ({
           </div>
         </>
       )}
-      {/* {isModalOpen && (
-        <>
-          <div className="fixed inset-0 z-40 bg-black/50" />
-          <div className="fixed right-0 bottom-0 left-0 z-50 mx-auto max-w-[393px]">
-            <AddBoardModal
-              onClose={() => setIsModalOpen(false)}
-              onAdd={handleAddBoard}
-            />
-          </div>
-        </>
-      )} */}
       <BoardBottomSheet
         isOpen={isModalOpen}
         initialTitle=""
