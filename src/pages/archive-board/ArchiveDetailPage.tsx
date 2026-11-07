@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { BackButton } from "../../components/onboarding/BackButton";
-import { useParams } from "react-router";
+import { useParams } from "react-router-dom";
 import { Swiper, SwiperSlide } from "swiper/react";
 import EtcButton from "@/assets/icons/icon_etcbutton.svg?react";
 import SelectedImageIcon from "@/assets/icons/icon_select_image.svg?react";
