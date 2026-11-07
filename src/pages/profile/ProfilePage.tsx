@@ -1,6 +1,8 @@
 import ChevronRightIcon2 from '@/assets/icons/icon_chevron_right2.svg?react';
 import CameraFrame from '@/assets/icons/icon-camera-frame.svg';
 import CameraInside from '@/assets/icons/icon-camera-inside.svg';
+import DefaultProfileImage from '@/assets/images/Default_profile_logo.svg';
+import { ProfileImageDisplay } from '@/components/common/ProfileImageDisplay';
 import { useUserStore } from '@/hooks/useUserStore';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
@@ -15,7 +17,14 @@ import { useUpdateProfileImage } from '@/hooks/mutation/user/useUpdateProfileIma
 import { DeleteAccountModal } from '@/components/profile/DeleteAccountModal';
 
 const ProfilePage = () => {
-  const { nickname, profileImage, setProfileImage, setNickname, reset } = useUserStore();
+  const {
+    nickname,
+    profileImage,
+    setProfileImage,
+    setNickname,
+    reset,
+    provider,
+  } = useUserStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -43,6 +52,10 @@ const ProfilePage = () => {
   // API로부터 닉네임 동기화
   useEffect(() => {
     if (nicknameData?.data?.nickname) {
+      // useUserStore의 setNickname 사용
+      // 하지만 useUserStore는 export되지 않은 set함수들만 있음 -> destructuring 필요
+      // 이미 useUserStore()에서 nickname 등 가져옴.
+      // 여기서 setNickname을 가져와야 함.
       setNickname(nicknameData.data.nickname);
     }
   }, [nicknameData, setNickname]);
@@ -105,8 +118,8 @@ const ProfilePage = () => {
       navigate("/login", {
         replace: true,
         state: {
-          toastMessage: "계정이 삭제되었습니다."
-        }
+          toastMessage: "계정이 삭제되었습니다.",
+        },
       });
     } catch (error) {
       console.error("Account deletion failed:", error);
@@ -115,16 +128,72 @@ const ProfilePage = () => {
     }
   };
 
-  const menuGroups = [
+  interface MenuItem {
+    label: string;
+    onClick: () => void;
+    hasArrow: boolean;
+    textColor?: string;
+  }
+
+  interface MenuGroup {
+    title: string;
+    items: MenuItem[];
+  }
+
+  const menuGroups: MenuGroup[] = [
     {
       title: "계정관리",
       items: [
-        { label: "닉네임 변경", onClick: () => navigate('/profile/edit/nickname'), hasArrow: true },
-        { label: "이메일 변경", onClick: () => navigate('/profile/edit/email'), hasArrow: true },
-        { label: "비밀번호 변경", onClick: () => navigate('/profile/edit/password'), hasArrow: true },
-        { label: "로그아웃", onClick: () => setIsLogoutModalOpen(true), hasArrow: false },
-        { label: "계정삭제", onClick: () => setIsDeleteModalOpen(true), hasArrow: false },
-      ]
+        {
+          label: "닉네임 변경",
+          onClick: () => navigate("/profile/edit/nickname"),
+          hasArrow: true,
+        },
+        {
+          label: "이메일 변경",
+          onClick: () => {
+            if (["KAKAO", "NAVER", "GOOGLE"].includes(provider || "")) {
+              setToastMessage(
+                `${provider} 계정으로 로그인되어 변경할 수 없습니다.`,
+              );
+              setTimeout(() => setToastMessage(null), 3000);
+            } else {
+              navigate("/profile/edit/email");
+            }
+          },
+          hasArrow: true,
+          textColor: ["KAKAO", "NAVER", "GOOGLE"].includes(provider || "")
+            ? "text-gray-600"
+            : "text-gray-300",
+        },
+        {
+          label: "비밀번호 변경",
+          onClick: () => {
+            if (["KAKAO", "NAVER", "GOOGLE"].includes(provider || "")) {
+              setToastMessage(
+                `${provider} 계정으로 로그인되어 변경할 수 없습니다.`,
+              );
+              setTimeout(() => setToastMessage(null), 3000);
+            } else {
+              navigate("/profile/edit/password");
+            }
+          },
+          hasArrow: true,
+          textColor: ["KAKAO", "NAVER", "GOOGLE"].includes(provider || "")
+            ? "text-gray-600"
+            : "text-gray-300",
+        },
+        {
+          label: "로그아웃",
+          onClick: () => setIsLogoutModalOpen(true),
+          hasArrow: false,
+        },
+        {
+          label: "계정삭제",
+          onClick: () => setIsDeleteModalOpen(true),
+          hasArrow: false,
+        },
+      ],
     },
     {
       title: "설정",
@@ -136,16 +205,20 @@ const ProfilePage = () => {
   ];
 
   return (
-    <div className="w-full h-full bg-black text-white flex flex-col overflow-y-auto">
-      <div className="flex flex-col items-center mt-[100px] mb-8">
-        <div className="relative mb-[12px] w-[89.79px] h-[89.79px]">
-          <div className="w-[89.79px] h-[89.79px] rounded-full overflow-hidden">
-            <img
-              src={profileImage}
-              alt="profile"
-              className="w-full h-full object-cover"
-            />
-          </div>
+    <div className="flex h-full w-full flex-col overflow-y-auto bg-black text-white">
+      <div className="mt-[38.06px] mb-8 flex flex-col items-center">
+        <div className="relative mb-[12px] h-[89.79px] w-[89.79px]">
+          {profileImage === DefaultProfileImage ? (
+            <div className="h-full w-full overflow-visible">
+              <img
+                src={profileImage}
+                alt="profile"
+                className="h-full w-full object-cover"
+              />
+            </div>
+          ) : (
+            <ProfileImageDisplay src={profileImage} className="h-full w-full" />
+          )}
           <input
             type="file"
             ref={fileInputRef}
@@ -155,14 +228,18 @@ const ProfilePage = () => {
           />
           <button
             onClick={handleCameraClick}
-            className="absolute left-[68.58px] top-[67.37px] h-[24px] w-[24px] p-0 bg-transparent block"
+            className="absolute top-[67.37px] left-[68.58px] block h-[24px] w-[24px] bg-transparent p-0"
             aria-label="Change profile picture"
           >
-            <img src={CameraFrame} alt="" className="absolute inset-0 w-full h-full" />
+            <img
+              src={CameraFrame}
+              alt=""
+              className="absolute inset-0 h-full w-full"
+            />
             <img
               src={CameraInside}
               alt=""
-              className="absolute z-10 w-[16.6px] h-[16.8px] left-[3.53px] top-[3.84px]"
+              className="absolute top-[3.84px] left-[3.53px] z-10 h-[16.8px] w-[16.6px]"
             />
           </button>
         </div>
@@ -181,25 +258,31 @@ const ProfilePage = () => {
       </div>
 
       <div className="flex-1 px-4 pb-24">
-        {
-          menuGroups.map((group) => (
-            <div key={group.title} className="mb-8">
-              <h2 className="ST1 text-gray-200 mb-2 px-1 leading-[150%] tracking-[-0.025em]">{group.title}</h2>
-              <div className="flex flex-col gap-2">
-                {group.items.map((item) => (
-                  <button
-                    key={item.label}
-                    onClick={item.onClick}
-                    className="w-full bg-gray-900 rounded-[5px] pl-[12px] pr-[10px] py-[12px] h-[48px] flex items-center justify-between active:scale-[0.99] transition-transform"
+        {menuGroups.map((group) => (
+          <div key={group.title} className="mb-8">
+            <h2 className="ST1 mb-2 px-1 leading-[150%] tracking-[-0.025em] text-gray-200">
+              {group.title}
+            </h2>
+            <div className="flex flex-col gap-2">
+              {group.items.map((item) => (
+                <button
+                  key={item.label}
+                  onClick={item.onClick}
+                  className="flex h-[48px] w-full items-center justify-between rounded-[5px] bg-gray-900 py-[12px] pr-[10px] pl-[12px] transition-transform active:scale-[0.99]"
+                >
+                  <span
+                    className={`B2 leading-[150%] tracking-[-0.025em] ${item.textColor || "text-gray-300"}`}
                   >
-                    <span className="text-gray-300 B2 leading-[150%] tracking-[-0.025em]">{item.label}</span>
-                    {item.hasArrow && <ChevronRightIcon2 className="text-gray-500 w-[24px] h-[24px]" />}
-                  </button>
-                ))}
-              </div>
+                    {item.label}
+                  </span>
+                  {item.hasArrow && (
+                    <ChevronRightIcon2 className="h-[24px] w-[24px] text-gray-500" />
+                  )}
+                </button>
+              ))}
             </div>
-          ))
-        }
+          </div>
+        ))}
       </div>
       {toastMessage && (
         <div className="fixed left-1/2 -translate-x-1/2 bottom-[113px] w-full max-w-[393px] px-[24.5px] z-[9999] animate-fade-in-out flex justify-center pointer-events-none">

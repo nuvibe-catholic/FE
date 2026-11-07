@@ -1,13 +1,10 @@
 import { useState, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import html2canvas from "html2canvas";
+import { motion } from "framer-motion";
+import { toPng } from "html-to-image";
 
-import Xbutton from "@/assets/icons/icon_xbutton_sm.svg?react";
 import Xbutton24 from "@/assets/icons/icon_xbutton_24.svg?react";
 import Downloadbutton from "@/assets/icons/icon_imagesave.svg?react";
 import ChevronRightIcon from "@/assets/icons/icon_chevron_right.svg?react";
-
-import { TagSelector } from "@/components/features/TagSelector";
 
 interface ModelItem {
   id: string;
@@ -20,67 +17,84 @@ interface ImageDetailModalProps {
   onClose: () => void;
   boardTitle?: string;
   onTagUpdate?: (newTag: string) => void;
+  createdAt?: string;
 }
 
 export const ImageDetailModal = ({
   item,
   onClose,
   boardTitle = "Model",
-  onTagUpdate,
+  createdAt,
 }: ImageDetailModalProps) => {
   const [isLoaded, setIsLoaded] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [isTagSelectorOpen, setIsTagSelectorOpen] = useState(false);
   const captureRef = useRef<HTMLDivElement>(null);
+
+  // Format createdAt to "YYYY.MM.DD   |   HH:mm"
+  const formattedDate = createdAt
+    ? (() => {
+        const date = new Date(createdAt);
+        // Check if date is valid
+        if (isNaN(date.getTime())) {
+          return "";
+        }
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        const hours = String(date.getHours()).padStart(2, "0");
+        const minutes = String(date.getMinutes()).padStart(2, "0");
+        return `${year}.${month}.${day}   |   ${hours}:${minutes}`;
+      })()
+    : "";
 
   const handleDownload = async () => {
     if (isDownloading || !captureRef.current) return;
     setIsDownloading(true);
 
     try {
-      const canvas = await html2canvas(captureRef.current, {
-        backgroundColor: null, // Capture actual background
-        scale: 2, // Higher resolution
-        useCORS: true, // Allow cross-origin images
-        ignoreElements: (element) =>
-          element.classList.contains("ignore-capture"), // Ignore header buttons
+      const dataUrl = await toPng(captureRef.current, {
+        cacheBust: true,
+        backgroundColor: "transparent", // Capture actual background
+        pixelRatio: 2, // Higher resolution
+        filter: (node) => !node.classList?.contains("ignore-capture"), // Ignore header buttons
       });
 
       const fileName = `Nuvibe_${item.tag}_${Date.now()}.png`;
 
-      canvas.toBlob(async (blob) => {
-        if (!blob) {
-          console.error("Blob creation failed");
-          setIsDownloading(false);
-          return;
-        }
+      const response = await fetch(dataUrl);
+      const blob = await response.blob();
 
-        const file = new File([blob], fileName, { type: "image/png" });
-
-        // Web Share API
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          try {
-            await navigator.share({
-              files: [file],
-            });
-          } catch (error) {
-            if ((error as Error).name !== "AbortError") {
-              console.error("Share failed:", error);
-            }
-          }
-        } else {
-          // Native Download Fallback
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = fileName;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          URL.revokeObjectURL(url);
-        }
+      if (!blob) {
+        console.error("Blob creation failed");
         setIsDownloading(false);
-      }, "image/png");
+        return;
+      }
+
+      const file = new File([blob], fileName, { type: "image/png" });
+
+      // Web Share API
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+          });
+        } catch (error) {
+          if ((error as Error).name !== "AbortError") {
+            console.error("Share failed:", error);
+          }
+        }
+      } else {
+        // Native Download Fallback
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+      setIsDownloading(false);
     } catch (error) {
       console.error("Download failed:", error);
       setIsDownloading(false);
@@ -172,21 +186,15 @@ export const ImageDetailModal = ({
                     <ChevronRightIcon />
                   </p>
                   <div className="flex items-center gap-2">
-                    <h2 className="font-pretendard H1 bg-[linear-gradient(to_right,white_50%,#8F9297_100%)] bg-clip-text leading-[150%] tracking-[-0.6px] text-transparent">
+                    <div className="font-pretendard H1 bg-[linear-gradient(to_right,white_50%,#8F9297_100%)] bg-clip-text leading-[150%] tracking-[-0.6px] text-transparent">
                       #{item.tag}
-                    </h2>
-                    <button
-                      className="text-gray-300 transition-colors hover:text-white"
-                      onClick={() => setIsTagSelectorOpen(true)}
-                    >
-                      <Xbutton className="h-6 w-6" />
-                    </button>
+                    </div>
                   </div>
                   <p
                     className="font-montserrat pt-1 text-[10px] leading-[9.3px] font-light text-[#FAFAFA] italic"
                     style={{ opacity: 0.8 }}
                   >
-                    2025.11.24 | 09:41
+                    {formattedDate}
                   </p>
                 </div>
               </motion.div>
@@ -194,27 +202,6 @@ export const ImageDetailModal = ({
           </div>
         </div>
       </motion.div>
-
-      {/* Tag Selector */}
-      <AnimatePresence>
-        {isTagSelectorOpen && (
-          <motion.div
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className="absolute inset-0 z-[60] bg-black" // Higher z-index than modal
-          >
-            <TagSelector
-              onPrevious={() => setIsTagSelectorOpen(false)}
-              onNext={(newTag) => {
-                if (onTagUpdate) onTagUpdate(newTag);
-                setIsTagSelectorOpen(false);
-              }}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
     </>
   );
 };
