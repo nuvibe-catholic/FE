@@ -20,7 +20,6 @@ import {
 import useActivateUserTribe from "@/hooks/mutation/tribe-chat/useActivateUserTribe";
 import { checkImageStatus } from "@/apis/tribe-chat/chat";
 import useSendChatMessage from "@/hooks/mutation/tribe-chat/useSendChatMessage";
-
 import { addImageToArchiveBoard } from "@/apis/archive-board/archive";
 
 const tagImages = import.meta.glob(
@@ -70,6 +69,20 @@ export const QuickdropPage = () => {
       setNavbarVisible(true);
     };
   }, [setNavbarVisible]);
+
+  // 뒤로가기 막기 (PWA 및 모바일 브라우저 대응)
+  useEffect(() => {
+    const preventGoBack = () => {
+      history.pushState(null, "", window.location.href);
+    };
+
+    history.pushState(null, "", window.location.href);
+    window.addEventListener("popstate", preventGoBack);
+
+    return () => {
+      window.removeEventListener("popstate", preventGoBack);
+    };
+  }, []);
 
   const [file, setFile] = useState<File | null>(initialFile);
   const [step, setStep] = useState<
@@ -166,7 +179,7 @@ export const QuickdropPage = () => {
     if (shouldActivate) {
       // 이미 활성화된 상태라면 바로 이동
       if (uploadedTribeInfo.joinStatus === "already_active") {
-        console.log("📌 Already active, navigating to chat room immediately");
+        console.log("Already active, navigating to chat room immediately");
         navigate(`/tribe-chat/${tribeId}`, {
           state: { imageTag: imageData.tag },
         });
@@ -176,23 +189,23 @@ export const QuickdropPage = () => {
       console.log("🔄 Activating tribe...");
       activateUserTribe(userTribeId, {
         onSuccess: () => {
-          console.log("✅ Tribe activated, navigating to chat room");
+          console.log("Tribe activated, navigating to chat room");
           navigate(`/tribe-chat/${tribeId}`, {
             state: { imageTag: imageData.tag },
+            replace: true,
           });
         },
         onError: (error) => {
-          console.error("❌ Failed to activate tribe:", error);
+          console.error("Failed to activate tribe:", error);
           alert("트라이브 챗 활성화에 실패했습니다.");
           // 활성화 실패해도 채팅방으로 이동 (혹은 머무르기? 정책 확인 필요. 일단 이동)
-          navigate("/tribe-chat");
+          navigate("/tribe-chat", { replace: true });
         },
       });
     } else {
       // 2. 나중에 입장하기 (활성화 X)
       // 이미 joinOrCreateTribe는 handleBoardComplete에서 완료되었으므로 이동만 함
-      console.log("📌 Navigating to tribe chat list (waiting)");
-      navigate("/home");
+      navigate("/home", { replace: true });
     }
   };
 
@@ -215,8 +228,15 @@ export const QuickdropPage = () => {
     }
 
     try {
-      // 1. 파일명 추출 (원본 파일명 또는 기본값)
-      const originalFileName = file?.name || "image.jpg";
+      // 1. 파일명 추출 및 확장자 변경 (JPEG로 변환되므로 .jpg로 고정)
+      let originalFileName = file?.name || "image.jpg";
+      // 확장자를 .jpg로 변경 (기존 확장자 제거 후 추가)
+      const lastDotIndex = originalFileName.lastIndexOf(".");
+      if (lastDotIndex !== -1) {
+        originalFileName = originalFileName.substring(0, lastDotIndex) + ".jpg";
+      } else {
+        originalFileName += ".jpg";
+      }
 
       // 2. Presigned URL 발급 API 호출
       // Capitalize: 첫 글자만 대문자 (예: alone → Alone)
@@ -226,12 +246,10 @@ export const QuickdropPage = () => {
         capitalizedTagForPresigned,
         originalFileName,
       );
-      console.log("Presigned URL Response:", response.data);
       const { imageURL: presignedUrl, imageId } = response.data;
-      console.log("Extracted imageId:", imageId);
 
       if (!imageId) {
-        console.error("❌ Critical: imageId is missing from response!");
+        console.error("imageId is missing from response!");
         alert("이미지 업로드 중 오류가 발생했습니다. 다시 시도해주세요.");
         setIsSubmitting(false);
         return;
@@ -252,12 +270,9 @@ export const QuickdropPage = () => {
 
       console.log("Image uploaded successfully to S3");
 
-      // S3 업로드 성공 시 아카이브 보드에 이미지 추가
-      await addImageToArchiveBoard(selectedBoard.id, imageId);
-      console.log("✅ Image added to archive board successfully");
-
       // 4. TribeChat에서 왔을 경우: 이미지 상태 확인 후 메시지 전송 및 복귀
       if (fromTribe && tribeId) {
+        // TribeChat에서 온 경우 addImageToArchiveBoard 호출 생략 (sendChatMessage에서 처리됨)
         // 이미지가 ACTIVE 상태가 될 때까지 폴링
         let isImageActive = false;
         while (!isImageActive) {
@@ -291,15 +306,16 @@ export const QuickdropPage = () => {
           },
           {
             onSuccess: () => {
-              console.log("✅ Message sent successfully, navigating back");
+              console.log("Message sent successfully, navigating back");
               navigate(`/tribe-chat/${tribeId}`, {
                 state: { imageTag: tagToUse },
+                replace: true,
               });
             },
             onError: (error) => {
-              console.error("❌ Failed to send message:", error);
+              console.error("Failed to send message:", error);
               alert("메시지 전송에 실패했습니다.");
-              navigate(`/tribe-chat/${tribeId}`);
+              navigate(`/tribe-chat/${tribeId}`, { replace: true });
             },
           },
         );
@@ -307,6 +323,10 @@ export const QuickdropPage = () => {
       }
 
       // 5. 일반 흐름: 성공 시 보드 정보 저장
+      // S3 업로드 성공 시 아카이브 보드에 이미지 추가 (일반 흐름일 때만 여기서 수행)
+      await addImageToArchiveBoard(selectedBoard.id, imageId);
+      console.log("Image added to archive board successfully");
+
       setImageData((prev) => ({ ...prev, board: selectedBoard }));
       setUploadedAt(new Date());
 
@@ -317,7 +337,7 @@ export const QuickdropPage = () => {
         {
           onSuccess: (joinResponse) => {
             console.log(
-              "✅ Joined/Created Tribe (in BoardComplete):",
+              "Joined/Created Tribe (in BoardComplete):",
               joinResponse,
             );
             const data = joinResponse.data;
@@ -331,7 +351,7 @@ export const QuickdropPage = () => {
             setStep("uploaded");
           },
           onError: async (joinError: any) => {
-            console.error("❌ Failed to join tribe:", joinError);
+            console.error("Failed to join tribe:", joinError);
 
             // 400 에러 처리: 이미 가입된 경우
             if (
@@ -353,7 +373,7 @@ export const QuickdropPage = () => {
                 );
 
                 if (waitingTribe) {
-                  console.log("✅ Found in waiting list:", waitingTribe);
+                  console.log("Found in waiting list:", waitingTribe);
                   setUploadedTribeInfo({
                     userTribeId: waitingTribe.userTribeId,
                     tribeId: waitingTribe.tribeId,
@@ -371,7 +391,7 @@ export const QuickdropPage = () => {
                 );
 
                 if (activeTribe) {
-                  console.log("✅ Found in active list:", activeTribe);
+                  console.log("Found in active list:", activeTribe);
                   setUploadedTribeInfo({
                     userTribeId: activeTribe.userTribeId,
                     tribeId: activeTribe.tribeId,
@@ -387,7 +407,7 @@ export const QuickdropPage = () => {
                   "⚠️ Tribe not found in waiting or active lists despite 400 error.",
                 );
               } catch (listError) {
-                console.error("❌ Failed to fetch tribe lists:", listError);
+                console.error("Failed to fetch tribe lists:", listError);
               }
             }
 
@@ -407,13 +427,19 @@ export const QuickdropPage = () => {
   };
 
   return (
-    <div className="flex h-dvh w-full flex-col bg-black">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-black">
       {step === "pick" && (
         <div className="flex h-full flex-col items-center justify-center gap-6 px-10 text-center">
-          <header className="fixed top-0 left-0 flex w-full items-center justify-between px-4 pt-2 pb-6">
+          <header className="absolute top-0 left-0 flex w-full items-center justify-between px-4 pt-2 pb-6">
             <IconXbuttonGray3
               className="cursor-pointer"
-              onClick={() => navigate(-1)}
+              onClick={() => {
+                if (fromTribe && tribeId) {
+                  navigate(`/tribe-chat/${tribeId}`, { replace: true });
+                } else {
+                  navigate("/home", { replace: true });
+                }
+              }}
             />
             <h2 className="H2 text-white">바이브 드랍</h2>
             <div className="w-6" />
@@ -487,6 +513,7 @@ export const QuickdropPage = () => {
           tag={imageData.tag}
           onNext={handleBoardComplete}
           onPrevious={() => setStep(preSelectedTag ? "edit" : "tag")}
+          isSubmitting={isSubmitting}
         />
       )}
       {step === "uploaded" && (
@@ -494,15 +521,12 @@ export const QuickdropPage = () => {
           <div className="relative flex flex-col items-center justify-center gap-4">
             {/* 배경 조명 효과 */}
             <div
-              className="pointer-events-none absolute -top-10 left-1/2 h-dvh w-full -translate-x-1/2 scale-y-150"
+              className="pointer-events-none absolute left-1/2 h-[100dvh] w-[80%] -translate-x-1/2 -translate-y-[8%]"
               style={{
                 background:
-                  "radial-gradient(ellipse 50% 80% at 50% 25%, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.12) 30%, transparent 70%)",
-                filter: "blur(40px)",
-                maskImage:
-                  "linear-gradient(to bottom, white 10%, white 45%, transparent 100%)",
-                WebkitMaskImage:
-                  "linear-gradient(to bottom, white 10%, white 45%, transparent 100%)",
+                  "linear-gradient(180deg, rgba(226, 226, 226, 0.37) 4.49%, rgba(226, 226, 226, 0.002) 95%)",
+                filter: "blur(45px)",
+                borderRadius: "50%",
               }}
             />
             {imageData.board?.tagCount === 0 && (
@@ -517,6 +541,10 @@ export const QuickdropPage = () => {
             <Swiper
               modules={[Pagination, EffectFlip]}
               effect="flip"
+              flipEffect={{
+                slideShadows: false,
+                limitRotation: true,
+              }}
               className="h-[388px] w-[291px]"
               pagination={{
                 clickable: true,
@@ -526,7 +554,12 @@ export const QuickdropPage = () => {
               slidesPerView={1}
               onSlideChange={(swiper) => setActiveIndex(swiper.activeIndex)}
             >
-              <SwiperSlide>
+              <SwiperSlide
+                style={{
+                  backfaceVisibility: "hidden",
+                  WebkitBackfaceVisibility: "hidden",
+                }}
+              >
                 <div
                   className="h-full w-full rounded-[15px] bg-gradient-to-t from-white/30 to-gray-800/30 p-[1px]"
                   style={{ boxShadow: "0px 5px 5px 0px rgba(18, 18, 18, 0.5)" }}
@@ -602,7 +635,12 @@ export const QuickdropPage = () => {
                   </div>
                 </div>
               </SwiperSlide>
-              <SwiperSlide>
+              <SwiperSlide
+                style={{
+                  backfaceVisibility: "hidden",
+                  WebkitBackfaceVisibility: "hidden",
+                }}
+              >
                 <div
                   className="h-full w-full rounded-[15px] bg-gradient-to-b from-white/30 to-gray-800/30 p-[1px]"
                   style={{ boxShadow: "0px 5px 5px 0px rgba(18, 18, 18, 0.5)" }}
