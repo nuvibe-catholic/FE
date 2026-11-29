@@ -1,5 +1,19 @@
 # NUVIBE FE 배포 가이드
 
+## 현재 배포 정보
+
+| 항목 | 값 |
+| --- | --- |
+| Production URL | <https://nuvibe-fe.vercel.app> |
+| Vercel 프로젝트 | `nuvibe-fe` (team `nuvibe`) |
+| Git 저장소 | `nuvibe-catholic/FE` |
+| Production Branch | `main` |
+| 자동 배포 | `main` push → Production, 그 외 브랜치/PR → Preview |
+| 백엔드 | ⚠️ `https://api.nuvibe.site` 운영 종료 (현재 UI만 동작) |
+
+> Vercel 프로젝트 설정: Framework `Vite`, Node.js `22.x`, Install `npm ci`,
+> Build `npm run build`, Output `dist`
+
 ## 0. 현재 상태 (먼저 읽기)
 
 - 프론트엔드는 **Vercel에 그대로 배포할 수 있습니다.**
