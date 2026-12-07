@@ -121,15 +121,49 @@ export const confirmResetPasswordVerificationCode = async (
 };
 
 // 소셜 로그인 시작 (OAuth2 인증 페이지로 리다이렉트)
-export const startSocialLogin = (
+// 백엔드 서버에 연결 가능한지 확인
+// 서버가 내려가 있거나 TLS 인증서 오류가 있으면 브라우저 에러 페이지로 이동하는 대신
+// 호출한 쪽에서 안내를 띄울 수 있도록 결과를 boolean으로 돌려준다.
+const isBackendReachable = async (
+  baseUrl: string,
+  timeoutMs = 4000,
+): Promise<boolean> => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    // no-cors: 응답 내용은 필요 없고, 연결 가능 여부만 확인한다.
+    await fetch(`${baseUrl}/`, {
+      method: "GET",
+      mode: "no-cors",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+// 소셜 로그인 시작
+// 서버에 연결할 수 없으면 false를 반환하고, 연결되면 OAuth 페이지로 이동한다.
+export const startSocialLogin = async (
   provider: "google" | "naver" | "kakao",
-): void => {
+): Promise<boolean> => {
   const baseUrl =
     import.meta.env.VITE_SERVER_API_URL || "https://api.nuvibe.site";
   const currentOrigin = window.location.origin;
   const redirectUri = currentOrigin; // 백엔드에서 /oauth/callback을 붙여주는 것으로 추정됨
+
+  if (!(await isBackendReachable(baseUrl))) {
+    return false;
+  }
+
   const targetUrl = `${baseUrl}/api/auth/oauth2/${provider}?redirect_uri=${encodeURIComponent(redirectUri)}`;
   window.location.href = targetUrl;
+  return true;
 };
 
 // 소셜 로그인 콜백 (OAuth2 인증 코드를 받아서 토큰 발급)
